@@ -59,8 +59,10 @@ static Dictionary<string, AppTarget> ReadKeys(IConfigurationSection section)
     return result;
 }
 
+builder.AddAdminAuth();
 builder.Services.AddSingleton(gitLabSettings);
 builder.Services.AddSingleton(apiKeySettings);
+builder.Services.AddSingleton<PackageCatalog>();
 builder.Services.AddSingleton<ApiKeyService>();
 
 // ── HTTP client → GitLab ───────────────────────────────────────────────────
@@ -88,7 +90,9 @@ builder.Services.AddOutputCache(o =>
     // вообще не предъявил ключ (кэш срабатывает до эндпоинта, то есть до проверки доступа).
     o.AddPolicy("versions", p => p
         .Expire(TimeSpan.FromMinutes(5))
-        .SetVaryByHeader(ApiKeyService.Header));
+        .SetVaryByHeader(ApiKeyService.Header)
+        .VaryByValue(ctx => new KeyValuePair<string, string>("catalog",
+            ctx.RequestServices.GetRequiredService<PackageCatalog>().Revision.ToString())));
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -99,7 +103,7 @@ builder.Services.AddSwaggerGen(c =>
         Name        = "X-Api-Key",
         Type        = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
         In          = Microsoft.OpenApi.Models.ParameterLocation.Header,
-        Description = "API ключ приложения. *master key для доступа ко всем эндпоинтам.",
+        Description = "Ключ приложения для обновлений или мастер-ключ для /api/apps.",
     });
     c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
     {
@@ -119,6 +123,9 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
+if (!string.IsNullOrEmpty(app.Configuration["Keycloak:TrustedProxy"]))
+    app.UseForwardedHeaders();
+
 app.UseSwagger(c =>
 {
     c.RouteTemplate = "api/swagger/{documentName}/swagger.json";
@@ -135,7 +142,21 @@ app.MapGroup("/api").MapScalarApiReference(options =>
 app.MapGet("/", () => Results.Redirect("/api/scalar/v1"))
     .ExcludeFromDescription();
 
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers["X-Frame-Options"] = "DENY";
+        ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    }
+});
+app.MapGet("/admin", () => Results.Redirect("/admin/index.html")).ExcludeFromDescription();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseOutputCache();
+app.MapAdminAuth();
+
+app.MapAdmin();
 
 app.MapUpdates();
 app.MapApps();

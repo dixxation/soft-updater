@@ -10,6 +10,7 @@ public class GitLabSettings
     public bool            IgnoreSslErrors { get; init; }
 }
  
+public record GitLabProject(int Id, string NameWithNamespace);
 public record GitLabUser(string Username);
  
 public class GitLabService(HttpClient http, GitLabSettings settings, ILogger<GitLabService> logger)
@@ -21,6 +22,33 @@ public class GitLabService(HttpClient http, GitLabSettings settings, ILogger<Git
         DefaultIgnoreCondition       = JsonIgnoreCondition.WhenWritingNull,
     };
  
+    public Task<List<GitLabProject>?> SearchProjectsAsync(string search, int page, CancellationToken ct) =>
+        ReadProjectsAsync<List<GitLabProject>>(
+            $"?search={Uri.EscapeDataString(search)}&search_namespaces=true&order_by=name&sort=asc&page={page}&per_page=20", ct);
+
+    public Task<GitLabProject?> GetProjectAsync(int projectId, CancellationToken ct) =>
+        ReadProjectsAsync<GitLabProject>($"/{projectId}", ct);
+
+    private async Task<T?> ReadProjectsAsync<T>(string suffix, CancellationToken ct) where T : class
+    {
+        try
+        {
+            using var response = await http.GetAsync($"{settings.ApiUrl}/projects{suffix}", ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("GitLab projects: HTTP {Status}", (int)response.StatusCode);
+                return null;
+            }
+            return await response.Content.ReadFromJsonAsync<T>(Json, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested &&
+                                   ex is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            logger.LogWarning("GitLab projects: {Error}", ex.GetType().Name);
+            return null;
+        }
+    }
+
     public async Task<UpdateInfo?> GetLatestAsync(AppTarget target, string? currentVersion = null)
     {
         var latest = await FetchLatestForAppAsync(target);
@@ -29,7 +57,7 @@ public class GitLabService(HttpClient http, GitLabSettings settings, ILogger<Git
         if (currentVersion is not null && !IsNewer(latest.TagName, currentVersion))
             return null;
 
-        return MapToUpdateInfo(target.ProjectId, latest);
+        return MapToUpdateInfo(latest);
     }
 
     public async Task<AppStatus> GetAppStatusAsync(AppTarget target)
@@ -52,7 +80,7 @@ public class GitLabService(HttpClient http, GitLabSettings settings, ILogger<Git
             .TakeWhile(r => IsNewer(r.TagName, fromVersion))
             // Релиз без файла этого приложения показывать незачем: поставить его всё равно нельзя.
             .Where(r => HasAsset(target, r))
-            .Select(r => MapToUpdateInfo(target.ProjectId, r))
+            .Select(MapToUpdateInfo)
             .ToList();
     }
  
@@ -131,6 +159,26 @@ public class GitLabService(HttpClient http, GitLabSettings settings, ILogger<Git
                ?? links.FirstOrDefault(l => AssetMatcher.Matches(target.Asset, FileNameOf(l.Url)));
     }
 
+    // В админку не передаём адреса хранилища и параметры подписанных ссылок.
+    public async Task<IResult> PreviewAsync(AppTarget target)
+    {
+        using var response = await http.GetAsync($"{settings.ApiUrl}/projects/{target.ProjectId}/releases?per_page=20");
+        if (!response.IsSuccessStatusCode)
+            return Results.StatusCode(response.StatusCode == System.Net.HttpStatusCode.NotFound ? 404 : 502);
+
+        var releases = await response.Content.ReadFromJsonAsync<List<GitLabRelease>>(Json) ?? [];
+        return Results.Ok(releases.Select(r =>
+        {
+            var link = SelectLink(target, r);
+            return new
+            {
+                version = r.TagName,
+                file = link is null ? null : FileNameOf(link.Url),
+                name = link?.Name
+            };
+        }));
+    }
+
     private static bool HasAsset(AppTarget target, GitLabRelease release) =>
         !target.HasAssetFilter || SelectLink(target, release) is not null;
 
@@ -174,12 +222,12 @@ public class GitLabService(HttpClient http, GitLabSettings settings, ILogger<Git
     }
  
     // GET /projects/:id/releases?per_page=N
-    private async Task<List<GitLabRelease>> FetchReleasesAsync(int projectId, int perPage)
+    private async Task<List<GitLabRelease>> FetchReleasesAsync(int projectId, int perPage, long page = 1)
     {
-        var url = $"{settings.ApiUrl}/projects/{projectId}/releases?per_page={perPage}";
+        var url = $"{settings.ApiUrl}/projects/{projectId}/releases?per_page={perPage}&page={page}";
         try
         {
-            var response = await http.GetAsync(url);
+            using var response = await http.GetAsync(url);
             response.EnsureSuccessStatusCode();
             var json = await response.Content.ReadAsStringAsync();
             return JsonSerializer.Deserialize<List<GitLabRelease>>(json, Json) ?? [];
@@ -210,11 +258,11 @@ public class GitLabService(HttpClient http, GitLabSettings settings, ILogger<Git
         }
     }
  
-    private UpdateInfo MapToUpdateInfo(int projectId, GitLabRelease r) => new(
+    private static UpdateInfo MapToUpdateInfo(GitLabRelease r) => new(
         Version:           r.TagName,
         ChangelogMarkdown: r.Description ?? string.Empty,
         PublishedAt:       r.CreatedAt,
-        DownloadUrl:       $"/api/updates/{projectId}/download/{r.TagName}"
+        DownloadUrl:       $"/api/updates/download/{Uri.EscapeDataString(r.TagName)}"
     );
  
     private static bool IsNewer(string incoming, string current)
@@ -226,22 +274,23 @@ public class GitLabService(HttpClient http, GitLabSettings settings, ILogger<Git
 
     public async Task<PagedResult<UpdateInfo>> GetReleasesPagedAsync(AppTarget target, int page, int pageSize)
     {
-        // Запрашиваем на 1 больше, чтобы определить hasMore без лишнего запроса
-        var url = $"{settings.ApiUrl}/projects/{target.ProjectId}/releases?page={page}&per_page={pageSize + 1}";
+        var url = $"{settings.ApiUrl}/projects/{target.ProjectId}/releases?page={page}&per_page={pageSize}";
         try
         {
-            var response = await http.GetAsync(url);
+            using var response = await http.GetAsync(url);
             response.EnsureSuccessStatusCode();
             var json = await response.Content.ReadAsStringAsync();
             var releases = JsonSerializer.Deserialize<List<GitLabRelease>>(json, Json) ?? [];
 
-            var hasMore = releases.Count > pageSize;
-            // Релизы без файла этого приложения отсеиваем уже после нарезки страницы:
-            // hasMore остаётся оценкой по исходной выдаче GitLab, страница может выйти короче.
-            var items   = releases.Take(pageSize)
-                                  .Where(r => HasAsset(target, r))
-                                  .Select(r => MapToUpdateInfo(target.ProjectId, r))
-                                  .ToList();
+            // GitLab считает смещение по per_page. Лишняя запись сдвигала начало следующей страницы.
+            var hasMore = response.Headers.TryGetValues("X-Next-Page", out var nextPages)
+                ? nextPages.Any(value => !string.IsNullOrWhiteSpace(value))
+                : releases.Count == pageSize && (await FetchReleasesAsync(target.ProjectId, pageSize, page + 1L)).Count > 0;
+
+            // Маска может сократить страницу, но не должна прерывать обход остальных страниц.
+            var items = releases.Where(r => HasAsset(target, r))
+                                .Select(MapToUpdateInfo)
+                                .ToList();
 
             return new PagedResult<UpdateInfo>(items, page, pageSize, hasMore);
         }

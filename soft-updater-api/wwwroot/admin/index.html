@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'self' https:">
+  <title>SoftUpdater · Управление</title>
+  <link rel="stylesheet" href="admin.css">
+  <script defer src="admin.js"></script>
+</head>
+<body>
+<header><div class="wrap"><b><span class="logo">↑</span> SoftUpdater</b><a href="/api/scalar/v1" target="_blank" rel="noopener">Документация API ↗</a><form hidden id="logout" method="post" action="/auth/logout">
+    <input type="hidden" name="__RequestVerificationToken" id="csrf">
+    <button>Выйти</button>
+  </form></div></header>
+<main class="wrap">
+  <section class="card" id="login">
+    <small>Администрирование</small><h1>Вход в SoftUpdater</h1>
+    <p id="status" role="status">Проверяем сеанс…</p>
+    <button hidden class="primary" id="signIn">Войти через Keycloak</button>
+  </section>
+  <p role="alert" id="error"></p>
+  <section id="workspace" hidden>
+    <div class="row"><h1>Проекты</h1><button class="primary" id="create">+ Добавить проект</button></div>
+    <div class="layout">
+      <aside><input type="search" aria-label="Поиск" placeholder="Проект или пакет" id="search"><nav id="projects"></nav></aside>
+      <section class="card">
+        <div class="row"><h2 id="title"></h2><button id="add">+ Пакет</button></div>
+        <div id="packages"></div>
+      </section>
+    </div>
+  </section>
+</main>
+<dialog id="editor">
+  <form id="edit">
+    <div class="row"><h2 id="heading"></h2><button type="button" id="close" aria-label="Закрыть">×</button></div>
+    <label>Проект GitLab<input id="projectSearch" type="search" maxlength="100" autocomplete="off" placeholder="Название, группа или ID" required></label>
+    <div id="matches" aria-live="polite"></div>
+    <label>Название пакета<input id="name" maxlength="100" required placeholder="Windows x64"></label>
+    <label>Маска файла<input id="asset" maxlength="200" placeholder="*-win-x64.zip"></label>
+    <p>Без маски используется первая ссылка релиза. Если ссылок нет, загрузка может вернуть исходники.</p>
+    <label><input id="enabled" type="checkbox"> Разрешить обновления</label>
+    <button type="button" id="preview">Проверить последние 20 релизов</button>
+    <div aria-live="polite" id="releases"></div>
+    <p role="alert" id="problem"></p>
+    <div class="row"><button id="remove" class="danger" type="button">Удалить</button><button class="primary" id="save">Сохранить</button></div>
+  </form>
+</dialog>
+<dialog id="issued">
+  <h2>Пакет создан</h2><p>Скопируйте ключ приложения. Повторно посмотреть его нельзя.</p>
+  <input readonly aria-label="Ключ приложения" id="token">
+  <button class="primary" id="done">Ключ сохранён</button>
+</dialog>
+</body></html>
