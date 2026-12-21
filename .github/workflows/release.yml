@@ -117,3 +117,46 @@ jobs:
         with:
           files: ./nupkg/*.nupkg
           generate_release_notes: true
+
+  # ── 3. Docker-образ API для GitHub Container Registry ───────────────────
+  publish-api:
+    name: Publish API image to GHCR
+    runs-on: ubuntu-latest
+    needs: publish-lib
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Конфигурация и локальный каталог не должны попадать в образ.
+      - name: Prepare API build context
+        run: |
+          mkdir api-image
+          git archive HEAD:soft-updater-api Dockerfile '*.csproj' '*.cs' wwwroot | tar -x -C api-image
+
+      - name: Generate image tags and labels
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}-api
+          tags: type=semver,pattern={{version}}
+          flavor: latest=auto
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./api-image
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
