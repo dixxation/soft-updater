@@ -1,0 +1,394 @@
+<div id="soft-demo" lang="ru">
+<style>
+#soft-demo {
+color-scheme:light; background:#f3f6fa; color:#19283b; font:15px/1.5 system-ui,sans-serif; padding-bottom:22px;
+& [hidden] {display:none!important}
+& dialog {margin:auto}
+& h1, & h2 {font-weight:700}
+& p {margin:12px 0}
+& .wrap {max-width:1120px}
+& * { box-sizing:border-box }
+h1,h2 { margin:0 }
+header { background:#12233b; color:white }
+.wrap { width:min(1120px,92%); margin:auto }
+header .wrap,.row { display:flex; align-items:center; gap:14px; justify-content:space-between; flex-wrap:wrap }
+header .wrap { min-height:72px; padding:12px 0 }
+header b { font-size:19px; margin-right:auto }
+.logo { display:inline-grid; place-items:center; width:33px; border-radius:9px; background:#6ce4b6; color:#12233b; margin-right:6px; font-size:22px }
+a { color:#ceebff; text-decoration:none }
+h1 { font-size:clamp(23px,4vw,31px); letter-spacing:-.8px }
+h2 { font-size:21px }
+.layout { display:grid; grid-template-columns:260px 1fr; gap:28px; margin:24px 0 }
+#workspace { margin-top:42px }
+.su-panel,dialog { padding:26px; border:1px solid #dfe6ef; border-radius:16px; background:white; box-shadow:0 6px 24px #132a4808; min-width:0 }
+#login,dialog { width:min(440px,100%); color:inherit }
+#login { margin:40px auto 0 }
+dialog { width:min(500px,95%); max-height:94dvh }
+dialog::backdrop { background:#0b1c3580 }
+button,input { font:inherit; border:1px solid #ced8e5; border-radius:9px; padding:10px 14px; background:white; color:#213c61; max-width:100% }
+button { font-weight:600 }
+button:hover { background:#eef4fc }
+button:disabled { opacity:.6; cursor:wait }
+input:not([type=checkbox]) { display:block; width:100%; margin-top:5px }
+input:focus-visible,button:focus-visible { outline:3px solid #77aff7 }
+.primary { color:white; background:#245bd7; border-color:transparent; margin-left:auto }
+.primary:hover { background:#1949b6 }
+#login button,#done { width:100%; margin-top:8px }
+label { display:block; margin:16px 0; font-weight:550 }
+p,small { color:#586c84; font-size:14px }
+small { font-weight:600 }
+nav button { width:100%; margin-top:8px; text-align:left; background:transparent; border-color:transparent }
+nav button.active { background:#dde9ff; color:#1549af }
+#packages .row,#releases .row { border-top:1px solid #e4e9f1; margin-top:16px; padding-top:16px }
+#packages .row div { flex:1; min-width:130px }
+#packages p { margin:4px 0 }
+#packages,#releases { overflow-wrap:anywhere }
+#releases { max-height:190px; overflow:auto; font-size:14px }
+.live { color:#06634a; background:#dcf7ed }
+.off { color:#865102; background:#fff1cf }
+.live,.off { border-radius:16px; padding:4px 10px; font-size:13px }
+.danger,[role=alert] { color:#b62838 }
+#error { text-align:center }
+@media(max-width:700px) { .layout { grid-template-columns:1fr } nav { max-height:150px; overflow:auto } .su-panel,dialog { padding:18px } }
+& .layout {grid-template-columns:minmax(180px,24%) minmax(0,1fr)}
+& button {cursor:pointer}
+& #docs {background:transparent;color:#ceebff;border:0;font-weight:400;padding:4px}
+& #guide {overflow-wrap:anywhere}
+& header .wrap {padding-right:60px}
+@media(max-width:700px){& .layout{grid-template-columns:1fr;gap:12px} & nav{display:flex;flex-wrap:wrap;max-height:none} & nav button{width:auto;padding:8px} & #workspace{margin-top:22px} & #packages .row {gap:8px} & header .wrap{gap:8px} & #docs{order:3} }
+
+#matches { display:grid; gap:6px; max-height:220px; overflow:auto }
+#matches button { text-align:left }
+#matches button, #projects button, #title { overflow-wrap:anywhere; min-width:0 }
+#projectSearch:read-only { background:#f3f6fa }
+}
+</style>
+<header><div class="wrap"><b><span class="logo">↑</span> SoftUpdater</b><button id="docs">Документация API ↗</button><button id="logout">Выйти</button></div></header>
+<main class="wrap">
+  <form class="su-panel" id="login" hidden>
+    <small>Администрирование</small><h1>Вход в SoftUpdater</h1>
+    <label>Мастер-ключ<input id="secret" value="demo" readonly type="password" autocomplete="off"></label>
+    <button class="primary">Войти</button>
+    <p>Деморежим · Вводить ключ не нужно.</p>
+  </form>
+  <p role="alert" id="error"></p>
+  <section id="workspace">
+    <div class="row"><h1>Проекты</h1><button class="primary" id="create">+ Добавить проект</button></div>
+    <div class="layout">
+      <aside><input type="search" aria-label="Поиск" placeholder="Проект или пакет" id="search"><nav id="projects"></nav></aside>
+      <section class="su-panel">
+        <div class="row"><h2 id="title"></h2><button id="add">+ Пакет</button></div>
+        <div id="packages"></div>
+      </section>
+    </div>
+  </section>
+</main>
+<dialog id="editor">
+  <form id="edit">
+    <div class="row"><h2 id="heading"></h2><button type="button" id="close" aria-label="Закрыть">×</button></div>
+    <label>Проект GitLab<input id="projectSearch" type="search" maxlength="100" autocomplete="off" placeholder="Название, группа или ID" required></label>
+    <div id="matches" aria-live="polite"></div>
+    <label>Название пакета<input id="name" maxlength="100" required placeholder="Windows x64"></label>
+    <label>Маска файла<input id="asset" maxlength="200" placeholder="*-win-x64.zip"></label>
+    <p>Без маски используется первая ссылка релиза. Если ссылок нет, загрузка может вернуть исходники.</p>
+    <label><input id="enabled" type="checkbox"> Разрешить обновления</label>
+    <button type="button" id="preview">Проверить последние 20 релизов</button>
+    <div aria-live="polite" id="releases"></div>
+    <p role="alert" id="problem"></p>
+    <div class="row"><button id="remove" class="danger" type="button">Удалить</button><button class="primary" id="save">Сохранить</button></div>
+  </form>
+</dialog>
+<dialog id="issued">
+  <h2>Пакет создан</h2><p>Пример ключа для демоверсии.</p>
+  <input readonly aria-label="Ключ приложения" id="token">
+  <button class="primary" id="done">Ключ сохранён</button>
+</dialog>
+<dialog id="guide"><h2>API SoftUpdater</h2><p>GET /api/admin/packages</p><p>POST /api/admin/packages</p><p>PUT /api/admin/packages/{id}</p><p>DELETE /api/admin/packages/{id}</p><p>GET /api/admin/projects/{projectId}/releases</p><button id="back">Закрыть</button></dialog>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('soft-demo');
+const $=id=>root.querySelector('#'+id);
+let master='',packages=[],current,editing,previewRevision=0;
+const seed=[
+ [123,'Windows x64','*-win-x64.zip',true,false],
+ [123,'Linux x64','*-linux-x64.zip',true,true],
+ [123,'Windows Lite','*-lite.zip',true,true],
+ [123,'Сборка для производства','*-factoryOnly.zip',false,true],
+ [208,'Клиент кассы','*-pos.zip',true,true],
+ [208,'Терминал','*-terminal.zip',false,true],
+ [314,'Склад','*-warehouse.zip',true,false],
+ [427,'Агент обновлений','*-agent.zip',true,true]
+].map(([projectId,name,asset,enabled,managed],i)=>({id:String(i),projectId,name,asset,enabled,managed}));
+let records=seed.slice(),serial=seed.length;
+function matches(mask,file){
+ if (!mask) return true;
+ mask=mask.toLowerCase();file=file.toLowerCase();
+ if(!/[*?]/.test(mask))return file.includes(mask);
+ let line=[true];
+ for(const c of mask){
+   const next=[c==='*'&&line[0]];
+   for(let i=1;i<=file.length;i++)next[i]=c==='*'?line[i]||next[i-1]:line[i-1]&&(c==='?'||file[i-1]===c);
+   line=next;
+ }
+ return line[file.length];
+}
+async function request(path,method='GET',body){
+ if(path.startsWith('projects?')){
+   const q=new URLSearchParams(path.split('?')[1]).get('search').toLowerCase();
+   return examples.filter(p=>p.nameWithNamespace.toLowerCase().includes(q));
+ }
+ if(/^projects\/\d+$/.test(path))return examples.find(p=>p.id===Number(path.split('/')[1]));
+ if(path.startsWith('projects/')){
+   const mask=decodeURIComponent(path.split('asset=')[1]);
+   const id=Number(path.split('/')[1]);
+   const targets=seed.filter(p=>p.projectId===id);
+   if(!targets.length)return [];
+   return Array.from({length:20},(_,i)=>{
+     const version='2.4.'+(21-i);
+     const file=targets.filter(p=>i!==1||!p.asset.includes('lite')).map(p=>'desktop-'+version+p.asset.slice(1)).find(f=>matches(mask,f));
+     return {version,file};
+   });
+ }
+ if(method==='GET')return records.slice();
+ const id=path.split('/')[1];
+ if(method==='POST'){
+   records.push({...body,id:String(serial++),managed:true});
+   return {key:'DEMO-ONLY-'+serial};
+ }
+ if(method==='PUT')records=records.map(p=>p.id===id?{...p,...body}:p);
+ if(method==='DELETE')records=records.flatMap(p=>p.id!==id?[p]:p.managed?[]:[seed[Number(id)]]);
+ return {};
+}
+function element(tag, text, className = '') {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    node.className = className;
+    return node;
+}
+const projectNames = new Map();
+let selectedProject, lookupTimer, lookupRevision = 0;
+const projectLabel = id => projectNames.get(id) || 'Проект #' + id;
+
+async function loadNames() {
+    const ids = [...new Set(packages.map(p => p.projectId))].filter(id => !projectNames.has(id));
+    // Не блокируем вход и ограничиваем число одновременных запросов к GitLab.
+    async function worker() {
+        while (ids.length) {
+            const id = ids.pop();
+            try {
+                const project = await request('projects/' + id);
+                if (!project?.nameWithNamespace) continue;
+                projectNames.set(id, project.nameWithNamespace);
+                if (selectedProject === id) $('projectSearch').value = projectLabel(id);
+                render();
+            } catch {
+                // Если проект недоступен, оставляем его ID и возможность настроить пакеты.
+            }
+        }
+    }
+    await Promise.all(Array.from({ length: Math.min(ids.length, 4) }, worker));
+}
+
+function selectProject(id, name) {
+    clearTimeout(lookupTimer);
+    lookupRevision++;
+    selectedProject = id;
+    if (name) projectNames.set(id, name);
+    $('projectSearch').value = id ? projectLabel(id) : '';
+    $('projectSearch').setCustomValidity('');
+    $('matches').replaceChildren();
+    clearPreview();
+}
+
+function option(label, action) {
+    const button = element('button', label);
+    button.type = 'button';
+    button.onclick = action;
+    $('matches').append(button);
+    return button;
+}
+
+async function lookup(query, revision, page = 1) {
+    const list = $('matches');
+    const pending = element('p', 'Поиск в GitLab…');
+    list.append(pending);
+    try {
+        const items = await request('projects?search=' + encodeURIComponent(query) + '&page=' + page);
+        if (revision !== lookupRevision) return;
+        pending.remove();
+        if (!items.length) list.append(element('p', page === 1 ? 'Проекты не найдены' : 'Больше результатов нет'));
+        for (const item of items) {
+            option(item.nameWithNamespace, () => selectProject(item.id, item.nameWithNamespace));
+        }
+        if (items.length === 20) {
+            const more = option('Показать ещё', () => {
+                more.remove();
+                lookup(query, revision, page + 1);
+            });
+        }
+    } catch (error) {
+        if (revision === lookupRevision) pending.textContent = error.message;
+    }
+}
+
+$('projectSearch').oninput = () => {
+    const query = $('projectSearch').value.trim();
+    const revision = ++lookupRevision;
+    clearTimeout(lookupTimer);
+    selectedProject = undefined;
+    clearPreview();
+    $('matches').replaceChildren();
+    $('projectSearch').setCustomValidity('Выберите проект из списка');
+    if (!query) return;
+    if (/^[1-9][0-9]*$/.test(query) && Number(query) <= 2147483647)
+        option('Использовать ID ' + query, () => selectProject(Number(query)));
+    lookupTimer = setTimeout(() => lookup(query, revision), 300);
+};
+
+function render() {
+    const query = $('search').value.toLowerCase().trim();
+    const ids = [...new Set(packages.filter(p =>
+        [p.projectId, projectLabel(p.projectId), p.name, p.asset].join(' ').toLowerCase().includes(query)
+    ).map(p => p.projectId))];
+    if (!ids.includes(current)) current = ids[0];
+    $('projects').replaceChildren();
+    $('packages').replaceChildren();
+    $('title').textContent = current ? projectLabel(current) : 'Проекты не найдены';
+    $('add').hidden = !current;
+    for (const id of ids) {
+        const button = element('button', projectLabel(id), id === current ? 'active' : '');
+        button.onclick = () => { current = id; render(); };
+        $('projects').append(button);
+    }
+    for (const pkg of packages.filter(p => p.projectId === current)) {
+        const row = element('div', '', 'row');
+        const info = element('div', '');
+        info.append(element('strong', pkg.name), element('p', (pkg.asset || 'Первая ссылка') +
+            (pkg.managed ? ' · Админка' : ' · Конфигурация')));
+        const button = element('button', 'Настроить');
+        button.onclick = () => openEditor(pkg);
+        row.append(info, element('span', pkg.enabled ? 'Включён' : 'Отключён', pkg.enabled ? 'live' : 'off'), button);
+        $('packages').append(row);
+    }
+}
+
+async function refresh() {
+    packages = await request('packages');
+    render();
+    loadNames();
+}
+
+$('login').onsubmit = async event => {
+    event.preventDefault();
+    master = $('secret').value;
+    $('secret').value = 'demo';
+    $('error').textContent = '';
+    $('login').querySelector('button').disabled = true;
+    try {
+        await refresh();
+        $('login').hidden = true;
+        $('workspace').hidden = $('logout').hidden = false;
+    } catch (error) {
+        master = '';
+        $('error').textContent = error.message;
+    } finally {
+        $('login').querySelector('button').disabled = false;
+    }
+};
+$('logout').onclick = () => { $("workspace").hidden=$("logout").hidden=true; $("login").hidden=false; $("secret").value="demo"; };
+$('search').oninput = render;
+$('create').onclick = () => openEditor(null, true);
+$('add').onclick = () => openEditor(null);
+$('close').onclick = () => $('editor').close();
+$('done').onclick = () => $('issued').close();
+$('issued').oncancel = event => event.preventDefault();
+$('issued').onclose = () => { $('token').value = ''; };
+
+function clearPreview() {
+    previewRevision++;
+    $('releases').replaceChildren();
+}
+
+function openEditor(pkg, newProject = false) {
+    editing = pkg;
+    $('heading').textContent = pkg ? 'Настройки пакета' : newProject ? 'Проект и первый пакет' : 'Новый пакет';
+    $('projectSearch').readOnly = !newProject;
+    selectProject(newProject ? undefined : current);
+    $('name').value = pkg?.name ?? '';
+    $('asset').value = pkg?.asset ?? '';
+    $('enabled').checked = pkg?.enabled ?? true;
+    $('remove').hidden = !pkg;
+    $('remove').textContent = pkg?.managed ? 'Удалить' : 'Сбросить настройки';
+    $('problem').textContent = '';
+    clearPreview();
+    $('editor').showModal();
+}
+
+$('asset').oninput = clearPreview;
+$('preview').onclick = async () => {
+    if (!$('projectSearch').reportValidity()) return;
+    const revision = ++previewRevision;
+    $('releases').textContent = 'Загрузка…';
+    try {
+        const items = await request('projects/' + selectedProject +
+            '/releases?asset=' + encodeURIComponent($('asset').value.trim()));
+        if (revision !== previewRevision) return;
+        $('releases').textContent = items.length ? '' : 'Релизов нет';
+        for (const item of items) {
+            const row = element('div', '', 'row');
+            row.append(element('b', item.version), element('span', item.file || item.name || 'Нет подходящей ссылки'));
+            $('releases').append(row);
+        }
+    } catch (error) {
+        if (revision === previewRevision) $('releases').textContent = error.message;
+    }
+};
+
+async function change(remove) {
+    const id = editing?.id;
+    const projectId = selectedProject;
+    const edit = { projectId, name: $('name').value.trim(), asset: $('asset').value.trim(), enabled: $('enabled').checked };
+    $('save').disabled = $('remove').disabled = $('close').disabled = true;
+    $('problem').textContent = '';
+    try {
+        const result = await request(id ? 'packages/' + id : 'packages',
+            remove ? 'DELETE' : id ? 'PUT' : 'POST', remove ? undefined : edit);
+        $('editor').close();
+        if (result?.key) {
+            $('token').value = result.key;
+            $('issued').showModal();
+            $('token').select();
+        }
+        current = projectId;
+        $('search').value = $('error').textContent = '';
+        await refresh();
+    } catch (error) {
+        $($('editor').open ? 'problem' : 'error').textContent = error.message;
+    } finally {
+        $('save').disabled = $('remove').disabled = $('close').disabled = false;
+    }
+}
+
+$('editor').oncancel = event => { if ($('save').disabled) event.preventDefault(); };
+$('edit').onsubmit = event => { event.preventDefault(); if (!$('save').disabled) change(false); };
+$('remove').onclick=()=>change(true);
+$('docs').onclick=()=>$('guide').showModal();
+$('back').onclick=()=>$('guide').close();
+$('edit').oninput=()=>{$('problem').textContent=''};
+const examples=[
+ [123,'Desktop / Studio'],[208,'Retail / Касса'],[314,'Retail / Склад'],[427,'Tools / Update Agent'],
+ [508,'Desktop / Viewer'],[602,'Mobile / Studio']
+].map(([id,nameWithNamespace])=>({id,nameWithNamespace}));
+for(const item of examples) projectNames.set(item.id,item.nameWithNamespace);
+packages=records.slice();
+function restore(state){
+ const id=state?.privateContent?.project;
+ if(packages.some(p=>p.projectId===id))current=id;
+ render();
+}
+restore(window.openai?.widgetState);
+window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState));
+$('projects').addEventListener('click',()=>window.openai?.setWidgetState?.({modelContent:null,privateContent:{project:current}})?.catch(()=>{}));
+})();
+</script>

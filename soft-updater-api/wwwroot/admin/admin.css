@@ -1,0 +1,49 @@
+* { box-sizing:border-box }
+:root { font:15px/1.5 system-ui,sans-serif; color:#19283b; background:#f3f6fa }
+body,h1,h2 { margin:0 }
+header { background:#12233b; color:white }
+.wrap { width:min(1120px,92%); margin:auto }
+header .wrap,.row { display:flex; align-items:center; gap:14px; justify-content:space-between; flex-wrap:wrap }
+header .wrap { min-height:72px; padding:12px 0 }
+header b { font-size:19px; margin-right:auto }
+.logo { display:inline-grid; place-items:center; width:33px; border-radius:9px; background:#6ce4b6; color:#12233b; margin-right:6px; font-size:22px }
+a { color:#ceebff; text-decoration:none }
+h1 { font-size:clamp(23px,4vw,31px); letter-spacing:-.8px }
+h2 { font-size:21px }
+.layout { display:grid; grid-template-columns:260px 1fr; gap:28px; margin:24px 0 }
+#workspace { margin-top:42px }
+.card,dialog { padding:26px; border:1px solid #dfe6ef; border-radius:16px; background:white; box-shadow:0 6px 24px #132a4808; min-width:0 }
+#login,dialog { width:min(440px,100%); color:inherit }
+#login { margin:10vh auto 0 }
+dialog { width:min(500px,95%); max-height:94dvh }
+dialog::backdrop { background:#0b1c3580 }
+button,input { font:inherit; border:1px solid #ced8e5; border-radius:9px; padding:10px 14px; background:white; color:#213c61; max-width:100% }
+button { cursor:pointer; font-weight:600 }
+button:hover { background:#eef4fc }
+button:disabled { opacity:.6; cursor:wait }
+input:not([type=checkbox]) { display:block; width:100%; margin-top:5px }
+input:focus-visible,button:focus-visible { outline:3px solid #77aff7 }
+.primary { color:white; background:#245bd7; border-color:transparent; margin-left:auto }
+.primary:hover { background:#1949b6 }
+#login button,#done { width:100%; margin-top:8px }
+label { display:block; margin:16px 0; font-weight:550 }
+p,small { color:#586c84; font-size:14px }
+small { font-weight:600 }
+nav button { width:100%; margin-top:8px; text-align:left; background:transparent; border-color:transparent }
+nav button.active { background:#dde9ff; color:#1549af }
+#packages .row,#releases .row { border-top:1px solid #e4e9f1; margin-top:16px; padding-top:16px }
+#packages .row div { flex:1; min-width:130px }
+#packages p { margin:4px 0 }
+#packages,#releases { overflow-wrap:anywhere }
+#releases { max-height:190px; overflow:auto; font-size:14px }
+.live { color:#06634a; background:#dcf7ed }
+.off { color:#865102; background:#fff1cf }
+.live,.off { border-radius:16px; padding:4px 10px; font-size:13px }
+.danger,[role=alert] { color:#b62838 }
+#error { text-align:center }
+@media(max-width:700px) { .layout { grid-template-columns:1fr } nav { max-height:150px; overflow:auto } .card,dialog { padding:18px } }
+
+#matches { display:grid; gap:6px; max-height:220px; overflow:auto }
+#matches button { text-align:left }
+#matches button, #projects button, #title { overflow-wrap:anywhere; min-width:0 }
+#projectSearch:read-only { background:#f3f6fa }

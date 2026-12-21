@@ -25,7 +25,7 @@ public class ApiKeySettings
     public required Dictionary<string, AppTarget> Keys { get; init; }
 }
 
-public class ApiKeyService(ApiKeySettings settings)
+public class ApiKeyService(ApiKeySettings settings, PackageCatalog catalog)
 {
     public const string Header = "X-Api-Key";
 
@@ -39,7 +39,7 @@ public class ApiKeyService(ApiKeySettings settings)
         if (apiKey == settings.MasterKey)
             return new AppTarget(MasterProjectId, null);
 
-        return settings.Keys.TryGetValue(apiKey, out var target) ? target : null;
+        return catalog.Resolve(apiKey, settings.Keys.GetValueOrDefault(apiKey));
     }
 
     public bool IsMaster(string? apiKey) =>
@@ -48,7 +48,7 @@ public class ApiKeyService(ApiKeySettings settings)
     /// <summary>Все зарегистрированные приложения. Два ключа на один проект с разными масками —
     /// это два разных приложения, поэтому различаем и по маске тоже.</summary>
     public IEnumerable<AppTarget> AllTargets() =>
-        settings.Keys.Values.DistinctBy(t => (t.ProjectId, t.Asset?.ToLowerInvariant()));
+        catalog.List().Where(p => p.Enabled).Select(p => p.Target).DistinctBy(t => (t.ProjectId, t.Asset?.ToLowerInvariant()));
 
     // Sentinel — означает "все проекты" для master key
     public const int MasterProjectId = -1;

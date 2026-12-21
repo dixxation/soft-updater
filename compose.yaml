@@ -4,6 +4,11 @@
     ports:
       - "5444:5444"
     environment:
+      - Keycloak__Authority
+      - Keycloak__PublicOrigin
+      - Keycloak__TrustedProxy
+      - Keycloak__ClientId
+      - Keycloak__ClientSecret
       - GitLab__ApiUrl=https://your-gitlab.com/api/v4
       - GitLab__IgnoreSslErrors=true
       - GitLab__Token=${GITLAB_TOKEN}
@@ -15,4 +20,8 @@
       - Auth__Keys__another-app__asset=*-main.zip
       - Auth__Keys__another-app-lite__projectId=456
       - Auth__Keys__another-app-lite__asset=*-lite.zip
+    volumes:
+      - updater-catalog:/app/data
     restart: unless-stopped
+volumes:
+  updater-catalog:
