@@ -22,7 +22,5 @@
       - Auth__Keys__another-app-lite__projectId=456
       - Auth__Keys__another-app-lite__asset=*-lite.zip
     volumes:
-      - updater-catalog:/app/data
+      - ./data:/app/data
     restart: unless-stopped
-volumes:
-  updater-catalog:

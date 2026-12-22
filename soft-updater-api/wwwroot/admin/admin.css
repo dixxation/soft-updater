@@ -25,14 +25,14 @@ input:not([type=checkbox]) { display:block; width:100%; margin-top:5px }
 input:focus-visible,button:focus-visible { outline:3px solid #77aff7 }
 .primary { color:white; background:#245bd7; border-color:transparent; margin-left:auto }
 .primary:hover { background:#1949b6 }
-#login button,#done { width:100%; margin-top:8px }
+#login button { width:100%; margin-top:8px }
 label { display:block; margin:16px 0; font-weight:550 }
 p,small { color:#586c84; font-size:14px }
 small { font-weight:600 }
 nav button { width:100%; margin-top:8px; text-align:left; background:transparent; border-color:transparent }
 nav button.active { background:#dde9ff; color:#1549af }
 #packages .row,#releases .row { border-top:1px solid #e4e9f1; margin-top:16px; padding-top:16px }
-#packages .row div { flex:1; min-width:130px }
+#packages .row > div { flex:1; min-width:130px }
 #packages p { margin:4px 0 }
 #packages,#releases { overflow-wrap:anywhere }
 #releases { max-height:190px; overflow:auto; font-size:14px }
@@ -47,3 +47,7 @@ nav button.active { background:#dde9ff; color:#1549af }
 #matches button { text-align:left }
 #matches button, #projects button, #title { overflow-wrap:anywhere; min-width:0 }
 #projectSearch:read-only { background:#f3f6fa }
+
+.markers { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
+.markers code { color:#1549af; background:#eef4ff; border-radius:5px; padding:2px 7px; user-select:all; max-width:100% }
+#markers { font-family:monospace }

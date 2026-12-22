@@ -23,7 +23,7 @@
   <section id="workspace" hidden>
     <div class="row"><h1>Проекты</h1><button class="primary" id="create">+ Добавить проект</button></div>
     <div class="layout">
-      <aside><input type="search" aria-label="Поиск" placeholder="Проект или пакет" id="search"><nav id="projects"></nav></aside>
+      <aside><input type="search" aria-label="Поиск" placeholder="Проект, пакет или маркер" id="search"><nav id="projects"></nav></aside>
       <section class="card">
         <div class="row"><h2 id="title"></h2><button id="add">+ Пакет</button></div>
         <div id="packages"></div>
@@ -37,6 +37,8 @@
     <label>Проект GitLab<input id="projectSearch" type="search" maxlength="100" autocomplete="off" placeholder="Название, группа или ID" required></label>
     <div id="matches" aria-live="polite"></div>
     <label>Название пакета<input id="name" maxlength="100" required placeholder="Windows x64"></label>
+    <label>Маркер приложения<input id="markers" required autocomplete="off" spellcheck="false" placeholder="ezcnc3" aria-describedby="markerHint"></label>
+    <p id="markerHint">Клиент отправляет маркер в X-Api-Key. Регистр важен. Чтобы сохранить поддержку старых версий, оставьте прежний маркер и добавьте новый через запятую.</p>
     <label>Маска файла<input id="asset" maxlength="200" placeholder="*-win-x64.zip"></label>
     <p>Без маски используется первая ссылка релиза. Если ссылок нет, загрузка может вернуть исходники.</p>
     <label><input id="enabled" type="checkbox"> Разрешить обновления</label>
@@ -45,10 +47,5 @@
     <p role="alert" id="problem"></p>
     <div class="row"><button id="remove" class="danger" type="button">Удалить</button><button class="primary" id="save">Сохранить</button></div>
   </form>
-</dialog>
-<dialog id="issued">
-  <h2>Пакет создан</h2><p>Скопируйте ключ приложения. Повторно посмотреть его нельзя.</p>
-  <input readonly aria-label="Ключ приложения" id="token">
-  <button class="primary" id="done">Ключ сохранён</button>
 </dialog>
 </body></html>

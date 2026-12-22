@@ -24,6 +24,7 @@ async function request(path, method = 'GET', body) {
             401: 'Сеанс завершён. Войдите снова.',
             403: 'Доступ запрещён. Обновите страницу и проверьте роль.',
             404: 'Проект или пакет не найден. Проверьте ID и доступ.',
+            409: 'Маркер уже занят или зарезервирован в конфигурации.',
             502: 'GitLab недоступен. Повторите запрос позже.'
         };
         throw new Error(messages[response.status] || 'Ошибка сервиса (' + response.status + ')');
@@ -114,7 +115,7 @@ $('projectSearch').oninput = () => {
 function render() {
     const query = $('search').value.toLowerCase().trim();
     const ids = [...new Set(packages.filter(p =>
-        [p.projectId, projectLabel(p.projectId), p.name, p.asset].join(' ').toLowerCase().includes(query)
+        [p.projectId, projectLabel(p.projectId), p.name, p.asset, ...p.markers].join(' ').toLowerCase().includes(query)
     ).map(p => p.projectId))];
     if (!ids.includes(current)) current = ids[0];
     $('projects').replaceChildren();
@@ -131,6 +132,9 @@ function render() {
         const info = element('div', '');
         info.append(element('strong', pkg.name), element('p', (pkg.asset || 'Первая ссылка') +
             (pkg.managed ? ' · Админка' : ' · Конфигурация')));
+        const markers = element('div', '', 'markers');
+        for (const marker of pkg.markers) markers.append(element('code', marker));
+        info.append(markers);
         const button = element('button', 'Настроить');
         button.onclick = () => openEditor(pkg);
         row.append(info, element('span', pkg.enabled ? 'Включён' : 'Отключён', pkg.enabled ? 'live' : 'off'), button);
@@ -182,10 +186,6 @@ $('search').oninput = render;
 $('create').onclick = () => openEditor(null, true);
 $('add').onclick = () => openEditor(null);
 $('close').onclick = () => $('editor').close();
-$('done').onclick = () => $('issued').close();
-$('issued').oncancel = event => event.preventDefault();
-$('issued').onclose = () => { $('token').value = ''; };
-
 function clearPreview() {
     previewRevision++;
     $('releases').replaceChildren();
@@ -197,6 +197,7 @@ function openEditor(pkg, newProject = false) {
     $('projectSearch').readOnly = !newProject;
     selectProject(newProject ? undefined : current);
     $('name').value = pkg?.name ?? '';
+    $('markers').value = pkg?.markers.join(', ') ?? '';
     $('asset').value = pkg?.asset ?? '';
     $('enabled').checked = pkg?.enabled ?? true;
     $('remove').hidden = !pkg;
@@ -229,18 +230,27 @@ $('preview').onclick = async () => {
 async function change(remove) {
     const id = editing?.id;
     const projectId = selectedProject;
-    const edit = { projectId, name: $('name').value.trim(), asset: $('asset').value.trim(), enabled: $('enabled').checked };
+    const markers = $('markers').value.split(',').map(m => m.trim());
+    if (!remove) {
+        if (markers.some(m => !/^[!-~]{1,128}$/.test(m))) {
+            $('problem').textContent = 'Каждый маркер должен содержать от 1 до 128 символов ASCII без пробелов.';
+            return;
+        }
+        if (new Set(markers).size !== markers.length) {
+            $('problem').textContent = 'Маркеры не должны повторяться.';
+            return;
+        }
+        const removed = editing?.markers.filter(m => !markers.includes(m));
+        if (removed?.length && !confirm('Клиенты с этими маркерами перестанут получать обновления: ' +
+            removed.join(', ') + '. Сохранить изменения?')) return;
+    }
+    const edit = { projectId, markers, name: $('name').value.trim(), asset: $('asset').value.trim(), enabled: $('enabled').checked };
     $('save').disabled = $('remove').disabled = $('close').disabled = true;
     $('problem').textContent = '';
     try {
-        const result = await request(id ? 'packages/' + id : 'packages',
+        await request(id ? 'packages/' + id : 'packages',
             remove ? 'DELETE' : id ? 'PUT' : 'POST', remove ? undefined : edit);
         $('editor').close();
-        if (result?.key) {
-            $('token').value = result.key;
-            $('issued').showModal();
-            $('token').select();
-        }
         current = projectId;
         $('search').value = $('error').textContent = '';
         await refresh();
@@ -254,6 +264,6 @@ async function change(remove) {
 $('editor').oncancel = event => { if ($('save').disabled) event.preventDefault(); };
 $('edit').onsubmit = event => { event.preventDefault(); if (!$('save').disabled) change(false); };
 $('remove').onclick = () => {
-    if (confirm(editing.managed ? 'Удалить пакет и отозвать его ключ?' :
-        'Восстановить маску и включить пакет из конфигурации?')) change(true);
+    if (confirm(editing.managed ? 'Удалить пакет и отключить все его маркеры?' :
+        'Восстановить исходные маркеры, название и маску из конфигурации и включить пакет?')) change(true);
 };

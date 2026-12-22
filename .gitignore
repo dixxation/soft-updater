@@ -29,3 +29,4 @@ desktop.ini
 *.log
 releaseNotes.md
 /soft-updater-api/data/
+/data/

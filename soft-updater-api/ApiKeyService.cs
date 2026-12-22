@@ -39,7 +39,7 @@ public class ApiKeyService(ApiKeySettings settings, PackageCatalog catalog)
         if (apiKey == settings.MasterKey)
             return new AppTarget(MasterProjectId, null);
 
-        return catalog.Resolve(apiKey, settings.Keys.GetValueOrDefault(apiKey));
+        return catalog.Resolve(apiKey);
     }
 
     public bool IsMaster(string? apiKey) =>

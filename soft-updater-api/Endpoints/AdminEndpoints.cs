@@ -37,10 +37,15 @@ public static class AdminEndpoints
     private static IResult Save(string? id, PackageEdit edit, PackageCatalog catalog)
     {
         if (edit.ProjectId <= 0 || string.IsNullOrWhiteSpace(edit.Name) ||
-            edit.Name.Length > 100 || edit.Asset?.Length > 200)
+            edit.Name.Length > 100 || edit.Asset?.Length > 200 ||
+            edit.Markers is not { Length: > 0 } ||
+            edit.Markers.Any(m => string.IsNullOrEmpty(m) || m.Length > 128 ||
+                m.Any(c => c < '!' || c > '~' || c == ',')) ||
+            edit.Markers.Distinct().Count() != edit.Markers.Length)
             return Results.BadRequest();
 
         var saved = catalog.Save(id, edit);
-        return saved is { } result ? Results.Ok(new { result.Package, result.Key }) : Results.NotFound();
+        if (saved.Conflict) return Results.Conflict();
+        return saved.Package is null ? Results.NotFound() : Results.Ok(new { saved.Package });
     }
 }
