@@ -16,10 +16,27 @@ public static class AdminAuth
     public static void AddAdminAuth(this WebApplicationBuilder builder)
     {
         var config = builder.Configuration.GetSection("Keycloak");
+        var authority = config["Authority"];
+        var enabled = !string.IsNullOrWhiteSpace(authority);
+        var origin = config["PublicOrigin"]?.TrimEnd('/') ?? "";
+        var http = false;
+        if (enabled)
+        {
+            var allowHttp = config.GetValue<bool>("AllowHttp");
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var url) ||
+                url.GetLeftPart(UriPartial.Authority) != origin || url.UserInfo.Length != 0 ||
+                (url.Scheme != "https" && (!allowHttp || url.Scheme != "http")))
+                throw new InvalidOperationException(
+                    "Keycloak:PublicOrigin must be an HTTPS origin without a path (HTTP requires Keycloak:AllowHttp=true)");
+            http = url.Scheme == "http";
+        }
+
+        var cookieName = http ? "SoftUpdater-Http" : "__Host-SoftUpdater";
+        var securePolicy = http ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         var auth = builder.Services.AddAuthentication(Cookie).AddCookie(Cookie, options =>
         {
-            options.Cookie.Name = "__Host-SoftUpdater";
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.Name = cookieName;
+            options.Cookie.SecurePolicy = securePolicy;
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.ExpireTimeSpan = TimeSpan.FromHours(1);
@@ -31,21 +48,15 @@ public static class AdminAuth
         builder.Services.AddAntiforgery(options =>
         {
             options.HeaderName = "X-CSRF-Token";
-            options.Cookie.Name = "__Host-SoftUpdater-CSRF";
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.Name = cookieName + "-CSRF";
+            options.Cookie.SecurePolicy = securePolicy;
         });
 
-        var authority = config["Authority"];
-        var enabled = !string.IsNullOrWhiteSpace(authority);
         builder.Services.AddAuthorization(options => options.AddPolicy(Policy, policy =>
             policy.RequireAuthenticatedUser().RequireAssertion(ctx => enabled && ctx.User.IsInRole(Role))));
 
         // Без настроек OIDC оставляем доступными только клиентский API и мониторинг.
         if (!enabled) return;
-        var origin = config["PublicOrigin"]?.TrimEnd('/');
-        if (!Uri.TryCreate(origin, UriKind.Absolute, out var url) || url.Scheme != "https" ||
-            url.GetLeftPart(UriPartial.Authority) != origin || url.UserInfo.Length != 0)
-            throw new InvalidOperationException("Keycloak:PublicOrigin must be an HTTPS origin without a path");
         if (!Uri.TryCreate(authority, UriKind.Absolute, out var issuer) || issuer.Scheme != "https" ||
             string.IsNullOrWhiteSpace(config["ClientId"]) || string.IsNullOrWhiteSpace(config["ClientSecret"]))
             throw new InvalidOperationException("Keycloak requires HTTPS Authority, ClientId and ClientSecret");
@@ -67,6 +78,15 @@ public static class AdminAuth
             options.ClientId = config["ClientId"];
             options.ClientSecret = config["ClientSecret"];
             options.ResponseType = OpenIdConnectResponseType.Code;
+            if (http)
+            {
+                // Для SameSite=Lax возврат из Keycloak должен быть навигацией GET.
+                options.ResponseMode = OpenIdConnectResponseMode.Query;
+                options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+                options.NonceCookie.SameSite = SameSiteMode.Lax;
+                options.CorrelationCookie.SecurePolicy = securePolicy;
+                options.NonceCookie.SecurePolicy = securePolicy;
+            }
             options.UsePkce = true;
             options.SaveTokens = false;
             options.MapInboundClaims = false;

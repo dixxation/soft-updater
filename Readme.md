@@ -1,4 +1,4 @@
-﻿# SoftUpdater
+# SoftUpdater
 
 
 [![NuGet](https://img.shields.io/nuget/v/soft_updater_lib.svg)](https://www.nuget.org/packages/soft_updater_lib)
@@ -60,6 +60,7 @@ Minimal API на ASP.NET Core 8. Хранит GitLab токен на своей 
 |---|---|
 | `Keycloak__Authority` | `https://sso.example.org/realms/company` |
 | `Keycloak__PublicOrigin` | `https://updater.example.org` без пути |
+| `Keycloak__AllowHttp` | По умолчанию `false`. Значение `true` разрешает HTTP для адреса панели. Сам Keycloak всегда требует HTTPS. |
 | `Keycloak__ClientId` | ID созданного клиента, например `soft-updater` |
 | `Keycloak__ClientSecret` | Секрет клиента из хранилища секретов |
 | `Keycloak__TrustedProxy` | При завершении TLS на прокси укажите его IP со стороны API. Прокси должен перезаписывать `X-Forwarded-Proto` значением `https` |
@@ -69,6 +70,20 @@ Minimal API на ASP.NET Core 8. Хранит GitLab токен на своей 
 сеанс и перенаправляет в Keycloak, где может потребоваться подтверждение выхода.
 Для проверки войдите сначала без роли (ожидается отказ), затем с ролью
 (откроется список проектов).
+
+#### HTTP для тестовой сети
+
+В изолированной сети можно задать в `.env` рядом с `compose.yaml`
+
+```dotenv
+Keycloak__AllowHttp=true
+Keycloak__PublicOrigin=http://192.0.2.10:5444
+```
+
+Замените адрес на свой. Зарегистрируйте в Keycloak те же адреса входа и выхода с этой схемой,
+хостом и портом (`/auth/callback` и `/auth/signed-out`). Открывайте панель по этому же адресу
+с путём `/admin`. При HTTP сессионная cookie передаётся без шифрования. Для постоянной работы
+используйте HTTPS. При HTTPS флаг не меняет защиту cookies.
 
 #### Работа с пакетами
 

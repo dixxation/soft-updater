@@ -6,6 +6,7 @@
     environment:
       - Keycloak__Authority
       - Keycloak__PublicOrigin
+      - Keycloak__AllowHttp=${Keycloak__AllowHttp:-false}
       - Keycloak__TrustedProxy
       - Keycloak__ClientId
       - Keycloak__ClientSecret
